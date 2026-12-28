@@ -46,6 +46,7 @@ The Word Cloud uses `arabic-reshaper` and `python-bidi` to display connected Ara
 
 ## Dashboard features
 - Single-review sentiment prediction.
+- Batch CSV upload: select the review-text column, classify all valid rows, view sentiment counts and a chart, and download the enriched CSV results.
 - Sentiment distribution chart.
 - Separate Word Clouds for positive and negative reviews.
 - Confusion matrix, hold-out accuracy, and per-class precision, recall, and F1-score.
@@ -64,4 +65,6 @@ For a stronger project, replace the sample with a larger, human-labelled Arabic 
 - Add a larger public Arabic reviews dataset.
 - Compare Logistic Regression, Naive Bayes, and Linear SVM.
 - Add cross-validation and error analysis.
-- Support CSV upload and batch predictions.
+- Add a larger public Arabic reviews dataset and compare models.
+- Add cross-validation and error analysis.
+- Extend batch CSV analysis with filters and richer exports.
