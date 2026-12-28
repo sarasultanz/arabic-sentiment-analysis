@@ -6,8 +6,8 @@ A beginner-friendly NLP and data analytics project that classifies Arabic custom
 - Normalizes Arabic text (diacritics, common letter variants, punctuation).
 - Converts reviews into TF-IDF word and character features.
 - Trains a Linear Support Vector Classifier (Linear SVM).
-- Reports held-out test metrics.
-- Provides a Streamlit dashboard to classify a review and explore the sample dataset.
+- Evaluates the model using accuracy, a classification report, and a confusion matrix.
+- Provides a Streamlit dashboard to classify a review, explore the sample dataset, and view model evaluation results.
 
 ## Tech stack
 Python · Pandas · Scikit-learn · TF-IDF · Linear SVM · Streamlit · Matplotlib
@@ -40,13 +40,16 @@ python train_model.py
 streamlit run app.py
 ```
 
-## Dataset and limitations
-The included 60 Arabic reviews are **synthetic examples created for learning**. They are not a representative real-world benchmark. The small dataset is intended to demonstrate the workflow, not to claim strong generalization. Sentiment analysis can be difficult with dialect, sarcasm, negation, and context.
+## Understanding the confusion matrix
+The matrix uses a fixed class order: **negative, neutral, positive**. Rows represent the actual class and columns represent the model prediction. Values on the main diagonal are correct predictions; off-diagonal values are classification errors. The dashboard also reports precision, recall, and F1-score for each class.
 
-For a stronger project, replace the sample with a larger, human-labelled Arabic reviews dataset and evaluate on a carefully separated test set.
+## Dataset and limitations
+The included 60 Arabic reviews are **synthetic examples created for learning**. They are not a representative real-world benchmark. The test split is small, so accuracy and per-class metrics can change noticeably with a different sample. The results demonstrate the evaluation workflow, not strong real-world generalization.
+
+For a stronger project, replace the sample with a larger, human-labelled Arabic reviews dataset and evaluate on a carefully separated test set. Sentiment analysis can be difficult with dialect, sarcasm, negation, and context.
 
 ## Future improvements
 - Add a larger public Arabic reviews dataset.
 - Compare Logistic Regression, Naive Bayes, and Linear SVM.
-- Add a confusion matrix and cross-validation.
+- Add cross-validation and error analysis.
 - Support CSV upload and batch predictions.
