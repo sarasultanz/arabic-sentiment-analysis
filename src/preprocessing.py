@@ -4,13 +4,12 @@ ARABIC_DIACRITICS = re.compile(r"[\u064B-\u065F\u0670\u0640]")
 
 
 def clean_arabic(text: str) -> str:
-    """Normalize common Arabic character variants and remove text noise."""
+    """Normalize Arabic text while preserving meaningful hamza characters."""
     text = str(text).strip().lower()
     text = ARABIC_DIACRITICS.sub("", text)
     text = re.sub(r"[إأآا]", "ا", text)
     text = re.sub(r"ى", "ي", text)
-    text = re.sub(r"ؤ", "و", text)
-    text = re.sub(r"ئ", "ي", text)
+    # Keep ؤ and ئ intact: replacing them can distort words (e.g. رائع).
     text = re.sub(r"https?://\S+|www\.\S+", " ", text)
     text = re.sub(r"[^\w\s]", " ", text)
     text = re.sub(r"\d+", " ", text)
