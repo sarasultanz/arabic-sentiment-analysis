@@ -45,9 +45,18 @@ python train_model.py
 streamlit run app.py
 ```
 
-If `models/arabic_sentiment_model.joblib` is not present, the app trains the model automatically the first time it starts. The trained file is cached by Streamlit during the running app session and is not committed to GitHub.
+If `models/arabic_sentiment_model.joblib` is not present, the app trains the model automatically on first startup and saves it in the runtime's local storage. The model object is cached while the Streamlit process is running. Cloud instances can restart, so the model may need to be trained again after a restart; the generated model file is intentionally not committed to GitHub.
 
 The Word Cloud uses `arabic-reshaper` and `python-bidi` to display connected Arabic letters in right-to-left order. It also needs an Arabic-capable font (Noto Sans Arabic or DejaVu Sans). The included `packages.txt` installs these fonts on Streamlit Community Cloud.
+
+## Deploy to Streamlit Community Cloud
+1. Open [share.streamlit.io](https://share.streamlit.io/) and sign in with GitHub.
+2. Select **Create app** and choose **Yup, I have an app**.
+3. Set repository to `sarasultanz/arabic-sentiment-analysis`, branch to `main`, and main file path to `app.py`.
+4. In **Advanced settings**, use Python **3.12** (the current Community Cloud default).
+5. Deploy. The app trains its model automatically on its first start if the model file is not present.
+
+Community Cloud rebuilds the app environment from `requirements.txt` and `packages.txt`. The repository is public, so do not upload private or sensitive review data to the public demo.
 
 ## Batch CSV format
 Upload a CSV file with a column containing review text. The default column name `review` is detected automatically; otherwise, choose the correct column in the dashboard. Additional columns are retained in the downloaded results. A ready-to-use example is available at `data/upload_template.csv`.
