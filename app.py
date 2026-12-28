@@ -4,7 +4,6 @@ import io
 from pathlib import Path
 
 import arabic_reshaper
-import joblib
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
@@ -18,6 +17,7 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from wordcloud import WordCloud
 
+from src.model import load_or_train_model
 from src.preprocessing import clean_arabic
 
 st.set_page_config(page_title="Arabic Sentiment Analyzer", page_icon="💬", layout="wide")
@@ -123,11 +123,18 @@ def read_uploaded_csv(uploaded_file):
     ) from last_decode_error
 
 
-if not MODEL_PATH.exists():
-    st.warning("Model not found. Run `python train_model.py` first.")
-    st.stop()
+@st.cache_resource(show_spinner="جارٍ تجهيز نموذج تحليل المشاعر لأول تشغيل...")
+def get_sentiment_model():
+    """Load the model, training it automatically if no saved artifact exists."""
+    return load_or_train_model(model_path=MODEL_PATH, data_path=DATA_PATH)
 
-model = joblib.load(MODEL_PATH)
+
+try:
+    model = get_sentiment_model()
+except Exception as error:
+    st.error("تعذر تجهيز نموذج تحليل المشاعر.")
+    st.exception(error)
+    st.stop()
 
 tab_predict, tab_batch, tab_analytics = st.tabs(
     ["تحليل مراجعة", "تحليل ملف CSV", "لوحة تحليل البيانات"]
@@ -154,6 +161,10 @@ with tab_batch:
     st.caption(
         "يدعم ملفات CSV بترميز UTF-8 وWindows-1256، وحجمًا أقصى 20 MB. "
         "يمكن أن يحتوي الملف على أعمدة إضافية وسيتم الاحتفاظ بها."
+    )
+    st.warning(
+        "تنبيه خصوصية: التطبيق عام. لا ترفعي بيانات شخصية أو سرية. "
+        "يُعالج الملف داخل جلسة التطبيق ولا يضاف إلى مستودع GitHub."
     )
 
     uploaded_file = st.file_uploader(
