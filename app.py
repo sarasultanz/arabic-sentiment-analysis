@@ -1,4 +1,6 @@
 from collections import Counter
+import hashlib
+import io
 from pathlib import Path
 
 import arabic_reshaper
@@ -95,13 +97,41 @@ def build_arabic_wordcloud(texts, colormap):
     ).generate_from_frequencies(display_frequencies)
 
 
+def read_uploaded_csv(uploaded_file):
+    """Read a CSV file using common Arabic-compatible encodings."""
+    file_bytes = uploaded_file.getvalue()
+    last_decode_error = None
+
+    for encoding in ("utf-8-sig", "utf-8", "cp1256"):
+        try:
+            try:
+                frame = pd.read_csv(
+                    io.BytesIO(file_bytes),
+                    encoding=encoding,
+                    sep=None,
+                    engine="python",
+                )
+            except pd.errors.ParserError:
+                # Fall back to the standard comma delimiter when sniffing fails.
+                frame = pd.read_csv(io.BytesIO(file_bytes), encoding=encoding)
+            return frame, encoding
+        except UnicodeDecodeError as error:
+            last_decode_error = error
+
+    raise ValueError(
+        "تعذر قراءة ترميز الملف. احفظيه بصيغة UTF-8 أو CSV UTF-8 ثم أعيدي رفعه."
+    ) from last_decode_error
+
+
 if not MODEL_PATH.exists():
     st.warning("Model not found. Run `python train_model.py` first.")
     st.stop()
 
 model = joblib.load(MODEL_PATH)
 
-tab_predict, tab_analytics = st.tabs(["تحليل مراجعة", "لوحة تحليل البيانات"])
+tab_predict, tab_batch, tab_analytics = st.tabs(
+    ["تحليل مراجعة", "تحليل ملف CSV", "لوحة تحليل البيانات"]
+)
 
 with tab_predict:
     review = st.text_area(
@@ -114,6 +144,171 @@ with tab_predict:
             st.success(f"النتيجة: {LABELS[prediction]}")
         else:
             st.info("اكتبي مراجعة أولاً.")
+
+with tab_batch:
+    st.subheader("تحليل مئات المراجعات دفعة واحدة")
+    st.write(
+        "ارفعي ملف CSV يحتوي على عمود للمراجعات، واختاري العمود المناسب. "
+        "سيضيف النظام تصنيف المشاعر لكل صف ويتيح تنزيل النتائج."
+    )
+    st.caption(
+        "يدعم ملفات CSV بترميز UTF-8 وWindows-1256، وحجمًا أقصى 20 MB. "
+        "يمكن أن يحتوي الملف على أعمدة إضافية وسيتم الاحتفاظ بها."
+    )
+
+    uploaded_file = st.file_uploader(
+        "ارفعي ملف المراجعات بصيغة CSV",
+        type=["csv"],
+        key="batch_csv_uploader",
+    )
+
+    if uploaded_file is not None:
+        raw_file = uploaded_file.getvalue()
+        file_fingerprint = hashlib.sha256(raw_file).hexdigest()
+
+        if len(raw_file) > 20 * 1024 * 1024:
+            st.error("حجم الملف أكبر من 20 MB. قلّصي حجم الملف ثم أعيدي رفعه.")
+        else:
+            try:
+                uploaded_reviews, detected_encoding = read_uploaded_csv(uploaded_file)
+            except (ValueError, pd.errors.EmptyDataError, pd.errors.ParserError) as error:
+                st.error(f"تعذر قراءة ملف CSV: {error}")
+                uploaded_reviews = None
+
+            if uploaded_reviews is not None:
+                if uploaded_reviews.empty or len(uploaded_reviews.columns) == 0:
+                    st.warning("الملف لا يحتوي على صفوف أو أعمدة قابلة للقراءة.")
+                else:
+                    st.success(
+                        f"تمت قراءة الملف: {uploaded_file.name} "
+                        f"({len(uploaded_reviews):,} صف، ترميز {detected_encoding})"
+                    )
+
+                    column_names = [str(column) for column in uploaded_reviews.columns]
+                    original_columns = dict(zip(column_names, uploaded_reviews.columns))
+                    common_review_names = {
+                        "review", "reviews", "text", "review_text", "comment",
+                        "feedback", "المراجعة", "المراجعات", "التعليق", "نص",
+                    }
+                    default_column_index = next(
+                        (
+                            index
+                            for index, name in enumerate(column_names)
+                            if name.strip().lower() in common_review_names
+                        ),
+                        0,
+                    )
+                    selected_column_name = st.selectbox(
+                        "اختاري العمود الذي يحتوي على نص المراجعة",
+                        options=column_names,
+                        index=default_column_index,
+                        key=f"batch_review_column_{file_fingerprint}",
+                    )
+                    selected_column = original_columns[selected_column_name]
+                    st.dataframe(uploaded_reviews.head(5), use_container_width=True)
+
+                    result_key = f"{file_fingerprint}:{selected_column_name}"
+                    if st.button(
+                        "حلّل جميع المراجعات",
+                        type="primary",
+                        key=f"run_batch_{file_fingerprint}_{selected_column_name}",
+                    ):
+                        review_texts = uploaded_reviews[selected_column].fillna("").astype(str)
+                        non_empty_mask = review_texts.str.strip().ne("")
+                        cleaned_texts = review_texts.loc[non_empty_mask].apply(clean_arabic)
+                        usable_mask = cleaned_texts.str.len().gt(0)
+                        usable_texts = cleaned_texts.loc[usable_mask]
+
+                        if usable_texts.empty:
+                            st.session_state.pop("batch_analysis", None)
+                            st.error(
+                                "لم أجد مراجعات نصية صالحة للتحليل في العمود المحدد."
+                            )
+                        else:
+                            with st.spinner(
+                                f"جارٍ تحليل {len(usable_texts):,} مراجعة..."
+                            ):
+                                batch_predictions = model.predict(usable_texts.tolist())
+
+                            results = uploaded_reviews.copy()
+                            results["predicted_sentiment"] = pd.NA
+                            results["predicted_sentiment_ar"] = pd.NA
+                            result_indices = usable_texts.index
+                            arabic_predictions = {
+                                "positive": "إيجابي",
+                                "negative": "سلبي",
+                                "neutral": "محايد",
+                            }
+                            results.loc[result_indices, "predicted_sentiment"] = batch_predictions
+                            results.loc[result_indices, "predicted_sentiment_ar"] = [
+                                arabic_predictions[label] for label in batch_predictions
+                            ]
+
+                            st.session_state["batch_analysis"] = {
+                                "key": result_key,
+                                "results": results,
+                                "predictions": list(batch_predictions),
+                                "skipped": len(uploaded_reviews) - len(usable_texts),
+                                "filename": uploaded_file.name,
+                            }
+
+                    batch_state = st.session_state.get("batch_analysis")
+                    if batch_state and batch_state.get("key") == result_key:
+                        results = batch_state["results"]
+                        prediction_series = pd.Series(batch_state["predictions"])
+                        batch_counts = prediction_series.value_counts().reindex(
+                            CLASS_ORDER, fill_value=0
+                        )
+                        skipped_rows = batch_state["skipped"]
+
+                        st.divider()
+                        st.subheader("نتائج التحليل")
+                        metric1, metric2, metric3 = st.columns(3)
+                        metric1.metric("المراجعات المصنفة", f"{len(prediction_series):,}")
+                        metric2.metric("تم تجاهلها", f"{skipped_rows:,}")
+                        metric3.metric("إجمالي صفوف الملف", f"{len(results):,}")
+
+                        sentiment_cols = st.columns(3)
+                        sentiment_cols[0].metric(
+                            "إيجابية", f"{int(batch_counts['positive']):,}"
+                        )
+                        sentiment_cols[1].metric(
+                            "محايدة", f"{int(batch_counts['neutral']):,}"
+                        )
+                        sentiment_cols[2].metric(
+                            "سلبية", f"{int(batch_counts['negative']):,}"
+                        )
+
+                        batch_figure, batch_axis = plt.subplots()
+                        batch_axis.bar(
+                            ["Positive", "Neutral", "Negative"],
+                            [
+                                int(batch_counts["positive"]),
+                                int(batch_counts["neutral"]),
+                                int(batch_counts["negative"]),
+                            ],
+                        )
+                        batch_axis.set_ylabel("Number of reviews")
+                        batch_axis.set_title("Uploaded Reviews Sentiment Distribution")
+                        st.pyplot(batch_figure)
+                        plt.close(batch_figure)
+
+                        st.subheader("معاينة النتائج")
+                        st.dataframe(results.head(100), use_container_width=True)
+                        csv_output = results.to_csv(index=False).encode("utf-8-sig")
+                        st.download_button(
+                            "تنزيل النتائج بصيغة CSV",
+                            data=csv_output,
+                            file_name="arabic_sentiment_results.csv",
+                            mime="text/csv",
+                            key=f"download_batch_{file_fingerprint}_{selected_column_name}",
+                        )
+
+                        st.info(
+                            "التصنيفات تنبؤات آلية وليست تقييمًا بشريًا. "
+                            "النموذج الحالي مدرّب على عينة تعليمية صغيرة ومصطنعة، "
+                            "لذلك راجعي النتائج قبل استخدامها في قرارات فعلية."
+                        )
 
 with tab_analytics:
     reviews = pd.read_csv(DATA_PATH)
