@@ -8,7 +8,7 @@ A beginner-friendly NLP and data analytics project that classifies Arabic custom
 - Trains a Linear Support Vector Classifier (Linear SVM).
 - Evaluates the model using accuracy, a classification report, and a confusion matrix.
 - Visualizes frequent words in positive and negative reviews with Arabic-aware Word Clouds.
-- Provides a Streamlit dashboard to classify a review and explore the dataset and evaluation results.
+- Provides a Streamlit dashboard to classify a review, upload CSV files for batch analysis, and explore dataset and evaluation results.
 
 ## Tech stack
 Python · Pandas · Scikit-learn · TF-IDF · Linear SVM · Streamlit · Matplotlib · WordCloud
@@ -16,12 +16,15 @@ Python · Pandas · Scikit-learn · TF-IDF · Linear SVM · Streamlit · Matplot
 ## Project structure
 ```text
 arabic-sentiment-analysis/
+├── .streamlit/
+│   └── config.toml
 ├── app.py
 ├── train_model.py
 ├── data/
 │   └── reviews.csv
 ├── src/
 │   ├── __init__.py
+│   ├── model.py
 │   └── preprocessing.py
 ├── requirements.txt
 ├── packages.txt
@@ -41,6 +44,8 @@ pip install -r requirements.txt
 python train_model.py
 streamlit run app.py
 ```
+
+If `models/arabic_sentiment_model.joblib` is not present, the app trains the model automatically the first time it starts. The trained file is cached by Streamlit during the running app session and is not committed to GitHub.
 
 The Word Cloud uses `arabic-reshaper` and `python-bidi` to display connected Arabic letters in right-to-left order. It also needs an Arabic-capable font (Noto Sans Arabic or DejaVu Sans). The included `packages.txt` installs these fonts on Streamlit Community Cloud.
 
