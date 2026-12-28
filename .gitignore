@@ -1,1 +1,7 @@
-__pycache__/\n*.py[cod]\n.venv/\nvenv/\nmodels/*.joblib\n.DS_Store\n
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+models/*.joblib
+.streamlit/secrets.toml
+.DS_Store
