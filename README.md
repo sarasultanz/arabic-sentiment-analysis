@@ -16,6 +16,9 @@ Python · Pandas · Scikit-learn · TF-IDF · Linear SVM · Streamlit · Matplot
 ## Project structure
 ```text
 arabic-sentiment-analysis/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── .streamlit/
 │   └── config.toml
 ├── app.py
@@ -26,6 +29,8 @@ arabic-sentiment-analysis/
 │   ├── __init__.py
 │   ├── model.py
 │   └── preprocessing.py
+├── tests/
+│   └── test_preprocessing.py
 ├── requirements.txt
 ├── packages.txt
 └── .gitignore
@@ -68,6 +73,14 @@ Upload a CSV file with a column containing review text. The default column name 
 - Separate Word Clouds for positive and negative reviews.
 - Confusion matrix, hold-out accuracy, and per-class precision, recall, and F1-score.
 
+## Automated checks
+GitHub Actions runs on every push to `main` and on pull requests. It checks Python syntax, runs the Arabic text preprocessing unit tests, and trains/evaluates the model.
+
+Run the unit tests locally with:
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Understanding the confusion matrix
 The matrix uses a fixed class order: **negative, neutral, positive**. Rows represent the actual class and columns represent the model prediction. Values on the main diagonal are correct predictions; off-diagonal values are classification errors.
 
@@ -79,9 +92,7 @@ The Word Clouds summarize word frequency, not model importance or sentiment cont
 For a stronger project, replace the sample with a larger, human-labelled Arabic reviews dataset and evaluate on a carefully separated test set. Sentiment analysis can be difficult with dialect, sarcasm, negation, and context.
 
 ## Future improvements
-- Add a larger public Arabic reviews dataset.
-- Compare Logistic Regression, Naive Bayes, and Linear SVM.
-- Add cross-validation and error analysis.
-- Add a larger public Arabic reviews dataset and compare models.
-- Add cross-validation and error analysis.
+- Replace the synthetic sample with a larger, human-labelled Arabic reviews dataset.
+- Compare Logistic Regression, Naive Bayes, Linear SVM, and Arabic transformer models.
+- Add cross-validation, error analysis, and dialect-aware preprocessing.
 - Extend batch CSV analysis with filters and richer exports.
