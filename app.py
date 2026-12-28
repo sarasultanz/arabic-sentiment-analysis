@@ -1,9 +1,12 @@
+from collections import Counter
 from pathlib import Path
 
+import arabic_reshaper
 import joblib
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+from bidi.algorithm import get_display
 from sklearn.metrics import (
     ConfusionMatrixDisplay,
     accuracy_score,
@@ -11,6 +14,7 @@ from sklearn.metrics import (
     confusion_matrix,
 )
 from sklearn.model_selection import train_test_split
+from wordcloud import WordCloud
 
 from src.preprocessing import clean_arabic
 
@@ -27,6 +31,69 @@ LABELS = {
     "negative": "سلبية 🙁",
     "neutral": "محايدة 😐",
 }
+
+ARABIC_STOP_WORDS = {
+    "في", "من", "على", "الى", "إلى", "عن", "مع", "هذا", "هذه", "ذلك",
+    "التي", "الذي", "كان", "كانت", "يكون", "تكون", "هو", "هي", "هم",
+    "نحن", "انا", "أنت", "انت", "كل", "شيء", "جدا", "فقط", "بعد",
+    "قبل", "عند", "ثم", "حيث", "كما", "لكن", "اذا", "إذا", "ان", "أن",
+    "او", "أو", "و", "ب", "ل", "تم", "هناك", "الذي", "التي",
+}
+
+ARABIC_FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+    "C:/Windows/Fonts/tahoma.ttf",
+]
+
+
+def find_arabic_font():
+    """Find a system font with Arabic glyph support."""
+    for font_path in ARABIC_FONT_CANDIDATES:
+        if Path(font_path).exists():
+            return font_path
+    return None
+
+
+def build_arabic_wordcloud(texts, colormap):
+    """Build a word cloud after Arabic normalization and RTL text shaping."""
+    frequencies = Counter()
+
+    for review in texts.dropna().astype(str):
+        for token in clean_arabic(review).split():
+            if len(token) > 1 and token not in ARABIC_STOP_WORDS:
+                frequencies[token] += 1
+
+    if not frequencies:
+        return None
+
+    # Reshape Arabic letters and apply right-to-left display order for Pillow.
+    display_frequencies = {
+        get_display(arabic_reshaper.reshape(word)): count
+        for word, count in frequencies.items()
+    }
+    font_path = find_arabic_font()
+    if font_path is None:
+        raise FileNotFoundError(
+            "No Arabic-compatible font was found. Install Noto Sans Arabic or DejaVu Sans."
+        )
+
+    return WordCloud(
+        font_path=font_path,
+        width=1000,
+        height=600,
+        background_color="white",
+        colormap=colormap,
+        max_words=80,
+        collocations=False,
+        prefer_horizontal=0.9,
+        random_state=42,
+    ).generate_from_frequencies(display_frequencies)
+
 
 if not MODEL_PATH.exists():
     st.warning("Model not found. Run `python train_model.py` first.")
@@ -65,6 +132,51 @@ with tab_analytics:
     axis.set_title("Sentiment Distribution")
     st.pyplot(figure)
     plt.close(figure)
+
+    st.divider()
+    st.subheader("Word Cloud – الكلمات الأكثر تكرارًا")
+    st.caption(
+        "تُعرض الكلمات الأكثر تكرارًا في المراجعات الإيجابية والسلبية بعد تنظيف النصوص العربية. "
+        "تم الإبقاء على كلمات النفي مثل «لا» لأنها قد تغيّر معنى المراجعة."
+    )
+
+    positive_col, negative_col = st.columns(2)
+    try:
+        with positive_col:
+            st.markdown("#### المراجعات الإيجابية")
+            positive_cloud = build_arabic_wordcloud(
+                reviews.loc[reviews["sentiment"] == "positive", "review"],
+                colormap="Greens",
+            )
+            if positive_cloud is not None:
+                positive_figure, positive_axis = plt.subplots(figsize=(7, 4))
+                positive_axis.imshow(positive_cloud, interpolation="bilinear")
+                positive_axis.axis("off")
+                st.pyplot(positive_figure, use_container_width=True)
+                plt.close(positive_figure)
+            else:
+                st.info("لا توجد كلمات كافية لإنشاء Word Cloud.")
+
+        with negative_col:
+            st.markdown("#### المراجعات السلبية")
+            negative_cloud = build_arabic_wordcloud(
+                reviews.loc[reviews["sentiment"] == "negative", "review"],
+                colormap="Reds",
+            )
+            if negative_cloud is not None:
+                negative_figure, negative_axis = plt.subplots(figsize=(7, 4))
+                negative_axis.imshow(negative_cloud, interpolation="bilinear")
+                negative_axis.axis("off")
+                st.pyplot(negative_figure, use_container_width=True)
+                plt.close(negative_figure)
+            else:
+                st.info("لا توجد كلمات كافية لإنشاء Word Cloud.")
+    except FileNotFoundError as error:
+        st.warning(str(error))
+        st.caption(
+            "For Streamlit Community Cloud, the repository includes packages.txt "
+            "to install Arabic-capable fonts during deployment."
+        )
 
     st.divider()
     st.subheader("Confusion Matrix")
