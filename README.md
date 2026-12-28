@@ -44,6 +44,9 @@ streamlit run app.py
 
 The Word Cloud uses `arabic-reshaper` and `python-bidi` to display connected Arabic letters in right-to-left order. It also needs an Arabic-capable font (Noto Sans Arabic or DejaVu Sans). The included `packages.txt` installs these fonts on Streamlit Community Cloud.
 
+## Batch CSV format
+Upload a CSV file with a column containing review text. The default column name `review` is detected automatically; otherwise, choose the correct column in the dashboard. Additional columns are retained in the downloaded results. A ready-to-use example is available at `data/upload_template.csv`.
+
 ## Dashboard features
 - Single-review sentiment prediction.
 - Batch CSV upload: select the review-text column, classify all valid rows, view sentiment counts and a chart, and download the enriched CSV results.
