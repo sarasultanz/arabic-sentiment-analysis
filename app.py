@@ -4,6 +4,13 @@ import joblib
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+from sklearn.metrics import (
+    ConfusionMatrixDisplay,
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+)
+from sklearn.model_selection import train_test_split
 
 from src.preprocessing import clean_arabic
 
@@ -13,6 +20,7 @@ st.caption("A small NLP + Data Analytics project built with Python")
 
 MODEL_PATH = Path("models/arabic_sentiment_model.joblib")
 DATA_PATH = Path("data/reviews.csv")
+CLASS_ORDER = ["negative", "neutral", "positive"]
 
 LABELS = {
     "positive": "إيجابية 😊",
@@ -56,6 +64,66 @@ with tab_analytics:
     axis.set_ylabel("Number of reviews")
     axis.set_title("Sentiment Distribution")
     st.pyplot(figure)
+    plt.close(figure)
+
+    st.divider()
+    st.subheader("Confusion Matrix")
+    st.caption(
+        "Evaluation on the same stratified 25% hold-out test split used during training. "
+        "Rows show actual labels; columns show predicted labels."
+    )
+
+    clean_reviews = reviews["review"].apply(clean_arabic)
+    _, x_test, _, y_test = train_test_split(
+        clean_reviews,
+        reviews["sentiment"],
+        test_size=0.25,
+        random_state=42,
+        stratify=reviews["sentiment"],
+    )
+    predictions = model.predict(x_test)
+    matrix = confusion_matrix(y_test, predictions, labels=CLASS_ORDER)
+
+    matrix_figure, matrix_axis = plt.subplots(figsize=(7, 5))
+    display = ConfusionMatrixDisplay(
+        confusion_matrix=matrix,
+        display_labels=["Negative", "Neutral", "Positive"],
+    )
+    display.plot(ax=matrix_axis, values_format="d", colorbar=False)
+    matrix_axis.set_title("Arabic Sentiment Classification")
+    st.pyplot(matrix_figure)
+    plt.close(matrix_figure)
+
+    matrix_table = pd.DataFrame(
+        matrix,
+        index=["Actual Negative", "Actual Neutral", "Actual Positive"],
+        columns=["Predicted Negative", "Predicted Neutral", "Predicted Positive"],
+    )
+    st.dataframe(matrix_table, use_container_width=True)
+
+    accuracy = accuracy_score(y_test, predictions)
+    st.metric("Hold-out Accuracy", f"{accuracy:.1%}")
+
+    report = classification_report(
+        y_test,
+        predictions,
+        labels=CLASS_ORDER,
+        target_names=["Negative", "Neutral", "Positive"],
+        output_dict=True,
+        zero_division=0,
+    )
+    report_table = pd.DataFrame(report).transpose().loc[
+        ["Negative", "Neutral", "Positive"],
+        ["precision", "recall", "f1-score", "support"],
+    ]
+    st.subheader("Classification Report")
+    st.dataframe(report_table, use_container_width=True)
+
+    st.info(
+        "This project currently uses a small synthetic sample dataset. "
+        "The evaluation is for demonstration and should not be treated as "
+        "a reliable estimate of real-world performance."
+    )
 
     st.subheader("عينة من البيانات")
     st.dataframe(reviews, use_container_width=True)
